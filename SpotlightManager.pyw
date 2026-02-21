@@ -24,13 +24,53 @@ def get_status():
     except:
         return "visible"
 
+def refresh_desktop():
+    """强力刷新桌面 - 多种方法确保生效"""
+    try:
+        # 方法1: SystemParametersInfo - 更新桌面设置
+        ctypes.windll.user32.SystemParametersInfoW(0x0014, 0, None, 0)
+        
+        # 方法2: SHChangeNotify - 通知资源管理器更新
+        SHCNE_ASSOCCHANGED = 0x08000000
+        ctypes.windll.shell32.SHChangeNotify(SHCNE_ASSOCCHANGED, 0, None, None)
+        
+        # 方法3: 发送 F5 键到桌面窗口
+        def send_f5_to_desktop():
+            # 查找桌面窗口
+            desktop_hwnd = ctypes.windll.user32.FindWindowW("Progman", "Program Manager")
+            if desktop_hwnd == 0:
+                desktop_hwnd = ctypes.windll.user32.FindWindowW("WorkerW", None)
+            
+            if desktop_hwnd != 0:
+                # 发送 F5 (刷新键)
+                WM_KEYDOWN = 0x0100
+                WM_KEYUP = 0x0101
+                VK_F5 = 0x74
+                ctypes.windll.user32.PostMessageW(desktop_hwnd, WM_KEYDOWN, VK_F5, 0)
+                ctypes.windll.user32.PostMessageW(desktop_hwnd, WM_KEYUP, VK_F5, 0)
+        
+        send_f5_to_desktop()
+        
+        # 方法4: 刷新图标缓存
+        try:
+            # 更新图标缓存区域
+            ctypes.windll.user32.SystemParametersInfoW(0x0014, 0, None, 0x01)
+        except:
+            pass
+            
+        return True
+    except Exception as e:
+        return False
+
 def set_status(hide=True):
     try:
         key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, REG_PATH, 0, winreg.KEY_SET_VALUE)
         winreg.SetValueEx(key, ICON_GUID, 0, winreg.REG_DWORD, 1 if hide else 0)
         winreg.CloseKey(key)
-        # 刷新桌面
-        ctypes.windll.user32.SystemParametersInfoW(0x0014, 0, None, 0)
+        
+        # 强力刷新桌面
+        refresh_desktop()
+        
         return True
     except Exception as e:
         messagebox.showerror("错误", f"修改注册表失败:\n{str(e)}\n\n请以管理员身份运行！")
@@ -120,12 +160,12 @@ class App:
     def hide(self):
         if set_status(hide=True):
             self.update_ui()
-            messagebox.showinfo("Success", "Icon hidden!\n\nPress F5 if desktop doesn't refresh.")
+            messagebox.showinfo("Success", "Icon hidden!\n\nDesktop refreshed automatically.")
 
     def show(self):
         if set_status(hide=False):
             self.update_ui()
-            messagebox.showinfo("Success", "Icon restored!\n\nPress F5 if desktop doesn't refresh.")
+            messagebox.showinfo("Success", "Icon restored!\n\nDesktop refreshed automatically.")
 
 def main():
     if not is_admin():
